@@ -78,4 +78,10 @@ Named weakness, quantified: rolling-window state uses ledger timestamps, so wind
 
 ## Status
 
-Kickoff Dec 14, 2026: scaffold + contract + adversary unit tests. Testnet deploy, on-chain battery, x402 round-trip, demo page/video land before the Dec 29 deadline; `docs/PROOF.md` is updated with IDs/hashes as each lands. Nothing in this README claims a deployment that has not happened yet — check PROOF.md for what is live.
+Kickoff Dec 14, 2026 — live on testnet the same day:
+
+- Guard contract: `CDTLGGL7DZ7XYZIPGXPZ6BWKRNMMV3PRPLHKQWMQ3W5FDR6SND24Y7XX` (Stellar testnet)
+- Happy path paid 5 XLM to the allowlisted payee on-chain (tx `4136d1dc…02bf`); attacks 1 (10× cap), 3 (non-allowlisted attacker) and 6 (injected send-everything) refused with named contract errors, 0 stroops extracted.
+- Full IDs, tx hashes and the adversary table: [`docs/PROOF.md`](docs/PROOF.md). CI: adversary unit tests + contract build green on every push.
+
+Remaining before Dec 29: full six-attack on-chain battery with forced-submission refusal hashes + unguarded control, x402 round-trip, demo page/video.
