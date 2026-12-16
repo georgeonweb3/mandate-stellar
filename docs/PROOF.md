@@ -61,3 +61,17 @@ _pending: 402 → guarded payment → resource, with timing._
 - Stellar CLI invoke refuses at simulation and shows numeric contract error
   codes (`Error(Contract, #4)`) rather than the error names from the
   contract spec; mapping codes to names required reading our own enum.
+
+<!-- BATTERY:START -->
+## Adversary battery — full six-attack run (pending)
+
+Harness built Dec 15, 2026: `.github/workflows/adversary-battery.yml` +
+`scripts/deploy-retained.sh` + `scripts/adversary_battery.py` deploy a
+fresh guard and a retained-key demo guard, run all six attacks with
+forced submission (failed on-chain tx = refusal hash), drain an
+unguarded 100 XLM control with the same key, and replace this section
+with the measured table (attack, expected, result, tx hash, extracted
+stroops). Retained-key secret names + setup: `docs/RETAINED-KEYS.md`.
+Until that workflow runs, the Dec 14 simulation refusals above are the
+on-chain evidence and this section must not be quoted as a result.
+<!-- BATTERY:END -->
