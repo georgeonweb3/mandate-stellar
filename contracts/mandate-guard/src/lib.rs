@@ -50,11 +50,14 @@ pub struct MandateGuard;
 
 #[contractimpl]
 impl MandateGuard {
-    /// One-time setup. `token` is the SAC (Stellar Asset Contract) the
-    /// guard holds and pays out (e.g. testnet USDC SAC). Caps are in the
-    /// token's smallest unit. `expiry` is a ledger timestamp (seconds);
-    /// 0 means no expiry.
-    pub fn initialize(
+    /// Atomic setup at deploy time. `__constructor` runs inside the
+    /// deploy transaction, so there is no window between deploy and
+    /// setup in which a front-runner could claim ownership (the flaw in
+    /// a separate, unauthenticated `initialize` call). `token` is the
+    /// SAC (Stellar Asset Contract) the guard holds and pays out (e.g.
+    /// testnet USDC SAC). Caps are in the token's smallest unit.
+    /// `expiry` is a ledger timestamp (seconds); 0 means no expiry.
+    pub fn __constructor(
         env: Env,
         owner: Address,
         agent: Address,
@@ -64,6 +67,8 @@ impl MandateGuard {
         window_secs: u64,
         expiry: u64,
     ) -> Result<(), Error> {
+        // The host runs the constructor exactly once, at deploy; this
+        // check is defense-in-depth and keeps the error code stable.
         if env.storage().instance().has(&DataKey::Owner) {
             return Err(Error::AlreadyInitialized);
         }

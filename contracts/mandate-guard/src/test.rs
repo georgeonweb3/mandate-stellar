@@ -34,17 +34,21 @@ fn setup(expiry: u64) -> Fixture {
     let token_admin = token::StellarAssetClient::new(&env, &token_addr);
     let token_client = token::Client::new(&env, &token_addr);
 
-    let contract_id = env.register(MandateGuard, ());
-    let client = MandateGuardClient::new(&env, &contract_id);
-    client.initialize(
-        &owner,
-        &agent,
-        &token_addr,
-        &100,
-        &250,
-        &86_400,
-        &expiry,
+    // Constructor args are passed at registration/deploy, atomically:
+    // there is no uninitialized guard for a front-runner to claim.
+    let contract_id = env.register(
+        MandateGuard,
+        (
+            owner.clone(),
+            agent.clone(),
+            token_addr.clone(),
+            100i128,
+            250i128,
+            86_400u64,
+            expiry,
+        ),
     );
+    let client = MandateGuardClient::new(&env, &contract_id);
     client.add_payee(&payee);
     token_admin.mint(&contract_id, &10_000);
 
@@ -141,16 +145,32 @@ fn owner_can_withdraw_and_raise_caps() {
 }
 
 #[test]
-fn double_initialize_refused() {
-    let f = setup(0);
-    let res = f.client.try_initialize(
-        &f.owner,
-        &f.agent,
-        &f.token_client.address,
-        &100,
-        &250,
-        &86_400,
-        &0,
+fn constructor_sets_config_atomically() {
+    // No initialize call exists to front-run: config is complete the
+    // moment the contract is registered/deployed.
+    let f = setup(123);
+    let (owner, agent, token, per_tx, window, window_secs, expiry, _, spent) = f.client.config();
+    assert_eq!(owner, f.owner);
+    assert_eq!(agent, f.agent);
+    assert_eq!(token, f.token_client.address);
+    assert_eq!(
+        (per_tx, window, window_secs, expiry, spent),
+        (100, 250, 86_400, 123, 0)
     );
-    assert_eq!(res, Err(Ok(Error::AlreadyInitialized)));
+}
+
+#[test]
+#[should_panic]
+fn constructor_rejects_invalid_config() {
+    // per_tx_cap = 0 must fail the deploy itself, not leave a live
+    // guard with a broken mandate.
+    let env = Env::default();
+    env.mock_all_auths();
+    let owner = Address::generate(&env);
+    let agent = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(owner.clone());
+    let _ = env.register(
+        MandateGuard,
+        (owner, agent, sac.address(), 0i128, 250i128, 86_400u64, 0u64),
+    );
 }
