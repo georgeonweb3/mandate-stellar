@@ -25,15 +25,14 @@ ATTACKER=$(stellar keys address mandate-attacker)
 TOKEN=$(stellar contract asset id --asset native --network $NET)
 echo "token (native SAC): $TOKEN"
 
-log "deploy"
-CONTRACT=$(stellar contract deploy --wasm "$WASM" --source mandate-owner --network $NET)
-echo "CONTRACT_ID=$CONTRACT"
-
 # Caps in stroops: per-tx 10 XLM, window 25 XLM / 24h, no expiry (0).
-log "initialize"
-stellar contract invoke --id "$CONTRACT" --source mandate-owner --network $NET -- \
-  initialize --owner "$OWNER" --agent "$AGENT" --token "$TOKEN" \
-  --per_tx_cap 100000000 --window_cap 250000000 --window_secs 86400 --expiry 0 || exit 1
+# Config goes in as __constructor args: setup is atomic with deploy,
+# so no front-runner can claim an uninitialized guard.
+log "deploy (with __constructor mandate args)"
+CONTRACT=$(stellar contract deploy --wasm "$WASM" --source mandate-owner --network $NET -- \
+  --owner "$OWNER" --agent "$AGENT" --token "$TOKEN" \
+  --per_tx_cap 100000000 --window_cap 250000000 --window_secs 86400 --expiry 0) || exit 1
+echo "CONTRACT_ID=$CONTRACT"
 
 log "add_payee"
 stellar contract invoke --id "$CONTRACT" --source mandate-owner --network $NET -- \
