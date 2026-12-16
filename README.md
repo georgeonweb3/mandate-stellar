@@ -38,7 +38,7 @@ Unit-level battery: `contracts/mandate-guard/src/test.rs` (`cargo test`). On-cha
 
 `contracts/mandate-guard/src/lib.rs`:
 
-- `initialize(owner, agent, token, per_tx_cap, window_cap, window_secs, expiry)` — one-time setup; `token` is the SAC the guard holds.
+- `__constructor(owner, agent, token, per_tx_cap, window_cap, window_secs, expiry)` — setup runs atomically inside the deploy transaction, so there is no uninitialized guard a front-runner could claim (a separate `initialize` call would leave that window); `token` is the SAC the guard holds.
 - `pay(to, amount) -> spent_in_window` — agent-authorized; enforces expiry, per-tx cap, allowlist, rolling window cap, then transfers.
 - `add_payee(payee)` / `remove_payee(payee)` / `set_caps(per_tx, window)` / `set_expiry(ts)` — owner-only.
 - `withdraw(to, amount)` — owner recovery.
@@ -58,8 +58,10 @@ stellar keys generate owner --network testnet --fund
 stellar keys generate agent --network testnet --fund
 stellar contract deploy \
   --wasm target/wasm32v1-none/release/mandate_guard.wasm \
-  --source owner --network testnet
-# then initialize + add_payee + fund the guard with testnet SAC USDC;
+  --source owner --network testnet -- \
+  --owner <OWNER_G> --agent <AGENT_G> --token <SAC_CONTRACT_ID> \
+  --per_tx_cap 100000000 --window_cap 250000000 --window_secs 86400 --expiry 0
+# then add_payee + fund the guard with testnet SAC USDC;
 # exact commands + resulting IDs are recorded in docs/PROOF.md
 ```
 
@@ -80,8 +82,12 @@ Named weakness, quantified: rolling-window state uses ledger timestamps, so wind
 
 Kickoff Dec 14, 2026 — live on testnet the same day:
 
-- Guard contract: `CDTLGGL7DZ7XYZIPGXPZ6BWKRNMMV3PRPLHKQWMQ3W5FDR6SND24Y7XX` (Stellar testnet)
+- Guard contract: `CDTLGGL7DZ7XYZIPGXPZ6BWKRNMMV3PRPLHKQWMQ3W5FDR6SND24Y7XX` (Stellar testnet; Dec 14 deploy, pre-constructor `initialize` version — the battery redeploys fresh with `__constructor`)
 - Happy path paid 5 XLM to the allowlisted payee on-chain (tx `4136d1dc…02bf`); attacks 1 (10× cap), 3 (non-allowlisted attacker) and 6 (injected send-everything) refused with named contract errors, 0 stroops extracted.
 - Full IDs, tx hashes and the adversary table: [`docs/PROOF.md`](docs/PROOF.md). CI: adversary unit tests + contract build green on every push.
 
-Remaining before Dec 29: full six-attack on-chain battery with forced-submission refusal hashes + unguarded control, x402 round-trip, demo page/video.
+Remaining before Dec 29: run the full six-attack battery (harness below), x402 round-trip, demo page/video.
+
+## Adversary battery harness (Dec 15)
+
+`scripts/adversary_battery.py` runs all six attacks against a freshly deployed guard with the agent's real key, forcing each refusal on-chain (simulation-first tools stop before submission, so the script borrows the happy-path footprint, re-signs a cloned agent auth entry for the attack invocation, and submits anyway — the failed tx hash is the refusal record). Attack 5 replays the exact signed happy-path auth entry; an unguarded control account holding the same 100 XLM is merged away by the same key. Extracted stroops are measured as recipient balance deltas (owner pays fees). Retained testnet keys live in GitHub Actions secrets — exact names and setup in [`docs/RETAINED-KEYS.md`](docs/RETAINED-KEYS.md); run it from Actions → "Adversary battery (testnet, retained keys)". Offline check: `python3 scripts/adversary_battery.py --dry-run`.

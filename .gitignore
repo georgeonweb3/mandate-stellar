@@ -2,3 +2,7 @@
 *.wasm
 .stellar/
 .env
+proof.json
+battery.log
+deploy.log
+__pycache__/
