@@ -1,0 +1,72 @@
+name: Adversary battery (testnet, retained keys)
+
+# Full six-attack battery with forced-submission refusal hashes +
+# unguarded control. Manual dispatch only: it spends testnet XLM from
+# the retained owner account (friendbot-refillable, $0 real value) and
+# writes a fresh proof section. Results land as the proof artifact;
+# committing docs/PROOF.md stays a human/browser step (no write token).
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_demo:
+        description: "Also deploy a fresh retained-key demo guard"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  battery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Retained testnet keys — GitHub Actions SECRETS (never commit).
+      # Exact names + setup: docs/RETAINED-KEYS.md
+      MANDATE_OWNER_SECRET: ${{ secrets.MANDATE_OWNER_SECRET }}
+      MANDATE_AGENT_SECRET: ${{ secrets.MANDATE_AGENT_SECRET }}
+      MANDATE_PAYEE_SECRET: ${{ secrets.MANDATE_PAYEE_SECRET }}
+      MANDATE_ATTACKER_SECRET: ${{ secrets.MANDATE_ATTACKER_SECRET }}
+      # Optional repo VARIABLES (public values only):
+      MANDATE_TOKEN_CONTRACT_ID: ${{ vars.MANDATE_TOKEN_CONTRACT_ID }}
+      DEPLOY_DEMO: ${{ inputs.deploy_demo }}
+      GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Unit + adversary tests (contract)
+        run: cargo test
+      - name: Battery script offline tests + dry run
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+          python3 scripts/adversary_battery.py --dry-run
+      - name: Install Stellar CLI + Python SDK
+        run: |
+          curl -fsSL https://github.com/stellar/stellar-cli/raw/main/install.sh | sh
+          python3 -m pip install --upgrade 'stellar-sdk>=11.0.0'
+      - name: Fail fast if retained-key secrets are missing
+        run: |
+          for v in MANDATE_OWNER_SECRET MANDATE_AGENT_SECRET \
+                   MANDATE_PAYEE_SECRET MANDATE_ATTACKER_SECRET; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v secret is not set — see docs/RETAINED-KEYS.md"
+              exit 1
+            fi
+          done
+          echo "all retained-key secrets present (values not printed)"
+      - name: Deploy guard + demo guard (retained owner key)
+        run: bash scripts/deploy-retained.sh
+      - name: Run full adversary battery (forced submission)
+        run: python3 scripts/adversary_battery.py 2>&1 | tee battery.log
+      - name: Upload proof artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adversary-proof
+          path: |
+            proof.json
+            battery.log
+            docs/PROOF.md
+          if-no-files-found: warn
