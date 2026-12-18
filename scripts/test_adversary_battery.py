@@ -130,3 +130,21 @@ class ConstructorHardeningTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EphemeralKeysTest(unittest.TestCase):
+    def test_missing_roles_only_fills_gaps(self):
+        import ephemeral_keys as ek
+        self.assertEqual(ek.missing_roles({}), ek.SECRET_ENV)
+        full = {name: "S" for name in ek.SECRET_ENV}
+        self.assertEqual(ek.missing_roles(full), [])
+        partial = dict(full, MANDATE_AGENT_SECRET="")
+        self.assertEqual(ek.missing_roles(partial),
+                         ["MANDATE_AGENT_SECRET"])
+
+    def test_workflow_wires_fallback_not_fail_fast(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        wf = open(os.path.join(
+            root, ".github/workflows/adversary-battery.yml")).read()
+        self.assertIn("scripts/ephemeral_keys.py", wf)
+        self.assertNotIn("secret is not set", wf)
