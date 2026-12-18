@@ -27,6 +27,15 @@ Guard/demo contract IDs are deployed fresh each run with the retained
 owner key and recorded in `docs/PROOF.md` / the workflow artifact — the
 retained part is the keys, so the demo guard stays operable afterwards.
 
+## Ephemeral fallback (no setup)
+
+If any secret above is unset, the workflow generates a fresh
+Friendbot-funded testnet keypair for each missing role
+(`scripts/ephemeral_keys.py`, values masked, never printed) and the
+battery runs end to end. Trade-off: ephemeral keys die with the runner,
+so that run's demo guard cannot be operated afterwards. Set the
+retained secrets before the final filing run so the demo stays live.
+
 ## One-time setup (browser, ~5 minutes)
 
 Generate four testnet keypairs locally (or reuse the ones already in
