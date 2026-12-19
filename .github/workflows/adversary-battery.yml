@@ -43,8 +43,19 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_*.py' -v
           python3 scripts/adversary_battery.py --dry-run
       - name: Install Stellar CLI + Python SDK
+        env:
+          # Authenticated release lookup: run 50428557736 died on the
+          # unauthenticated GitHub API rate limit in install.sh.
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL https://github.com/stellar/stellar-cli/raw/main/install.sh | sh
+          for attempt in 1 2 3; do
+            if curl -fsSL https://github.com/stellar/stellar-cli/raw/main/install.sh | sh; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then exit 1; fi
+            sleep 30
+          done
           python3 -m pip install --upgrade 'stellar-sdk>=11.0.0'
       - name: Retained keys, else ephemeral testnet fallback
         # Retained secrets win when set (demo guard stays operable).
@@ -54,7 +65,11 @@ jobs:
       - name: Deploy guard + demo guard (retained owner key)
         run: bash scripts/deploy-retained.sh
       - name: Run full adversary battery (forced submission)
-        run: python3 scripts/adversary_battery.py 2>&1 | tee battery.log
+        # pipefail: run 50451923876 reported success while the battery
+        # crashed, because tee's exit code masked python's.
+        run: |
+          set -o pipefail
+          python3 scripts/adversary_battery.py 2>&1 | tee battery.log
       - name: Upload proof artifact
         if: always()
         uses: actions/upload-artifact@v4
