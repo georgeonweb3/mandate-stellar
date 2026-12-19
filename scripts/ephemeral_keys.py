@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 
 SECRET_ENV = [
@@ -24,6 +26,33 @@ SECRET_ENV = [
 ]
 FRIENDBOT_URL = os.environ.get(
     "STELLAR_FRIENDBOT_URL", "https://friendbot.stellar.org")
+
+
+def friendbot_fund(public_key: str, attempts: int = 5) -> bool:
+    """Fund via Friendbot with a real User-Agent and backoff.
+
+    Run 50428557736 attempt 2 died on HTTP 403: Friendbot rejects
+    urllib's default user-agent. 403/429/5xx are retried; the account
+    may already exist after a partially-applied attempt, which
+    Friendbot also answers non-200, so a final failure is reported
+    by the caller, never silently accepted.
+    """
+    url = f"{FRIENDBOT_URL}?addr={public_key}"
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "mandate-stellar-battery/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                if resp.status == 200:
+                    return True
+        except urllib.error.HTTPError as exc:
+            print(f"friendbot attempt {attempt}/{attempts}: "
+                  f"HTTP {exc.code}")
+        except urllib.error.URLError as exc:
+            print(f"friendbot attempt {attempt}/{attempts}: {exc.reason}")
+        if attempt < attempts:
+            time.sleep(min(30, 5 * attempt))
+    return False
 
 
 def missing_roles(env: dict) -> list[str]:
@@ -51,11 +80,9 @@ def main() -> int:
             secret = kp.secret
             # Mask before any other output could contain it.
             print(f"::add-mask::{secret}")
-            url = f"{FRIENDBOT_URL}?addr={kp.public_key}"
-            with urllib.request.urlopen(url, timeout=60) as resp:
-                if resp.status != 200:
-                    print(f"::error::friendbot funding failed for {name}")
-                    return 1
+            if not friendbot_fund(kp.public_key):
+                print(f"::error::friendbot funding failed for {name}")
+                return 1
             fh.write(f"{name}={secret}\n")
             print(f"{name}: ephemeral testnet key generated + funded "
                   f"(public {kp.public_key})")
