@@ -367,10 +367,17 @@ class Live:
         if getattr(sim, "error", None):
             raise RuntimeError(f"simulate {fn} failed: {sim.error}")
         if capture_template:
-            self.template_soroban_data = sim.transaction_data
+            # stellar-sdk >=12 returns simulation auth entries and
+            # transaction_data as base64 XDR strings, not objects
+            # (run 50452231142 crash in _entry_address).
+            data = sim.transaction_data
+            if isinstance(data, str):
+                data = self.xdr.SorobanTransactionData.from_xdr(data)
+            self.template_soroban_data = data
             self.template_resource_fee = int(sim.min_resource_fee or 0)
             for res in (sim.results or []):
                 for entry in (getattr(res, "auth", None) or []):
+                    entry = self._as_auth_entry(entry)
                     if self.agent.public_key in str(
                             self._entry_address(entry)):
                         self.template_auth_entry = copy.deepcopy(entry)
@@ -383,7 +390,13 @@ class Live:
             self.happy_auth_entry = copy.deepcopy(signed)
         return tx_hash, status, got
 
+    def _as_auth_entry(self, entry):
+        if isinstance(entry, str):
+            return self.xdr.SorobanAuthorizationEntry.from_xdr(entry)
+        return entry
+
     def _entry_address(self, entry) -> str:
+        entry = self._as_auth_entry(entry)
         creds = entry.credentials
         for attr in ("address", "address_v2", "address_with_delegates"):
             sub = self._union_get(creds, attr)
