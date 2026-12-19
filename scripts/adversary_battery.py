@@ -446,7 +446,8 @@ class Live:
         for attr in ("address", "address_v2", "address_with_delegates"):
             sub = self._union_get(creds, attr)
             if sub is not None:
-                sub.nonce = pysecrets.randbits(62)
+                # XDR wrapper, not raw int (run 50452794034 crash).
+                sub.nonce = self.xdr.Int64(pysecrets.randbits(62))
                 try:
                     sub.signature = self.scval.to_void()
                 except Exception:
