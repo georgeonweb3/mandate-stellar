@@ -46,16 +46,11 @@ jobs:
         run: |
           curl -fsSL https://github.com/stellar/stellar-cli/raw/main/install.sh | sh
           python3 -m pip install --upgrade 'stellar-sdk>=11.0.0'
-      - name: Fail fast if retained-key secrets are missing
-        run: |
-          for v in MANDATE_OWNER_SECRET MANDATE_AGENT_SECRET \
-                   MANDATE_PAYEE_SECRET MANDATE_ATTACKER_SECRET; do
-            if [ -z "${!v}" ]; then
-              echo "::error::$v secret is not set — see docs/RETAINED-KEYS.md"
-              exit 1
-            fi
-          done
-          echo "all retained-key secrets present (values not printed)"
+      - name: Retained keys, else ephemeral testnet fallback
+        # Retained secrets win when set (demo guard stays operable).
+        # Missing roles get fresh Friendbot-funded testnet keys that die
+        # with the runner, so the battery never waits on secret setup.
+        run: python3 scripts/ephemeral_keys.py
       - name: Deploy guard + demo guard (retained owner key)
         run: bash scripts/deploy-retained.sh
       - name: Run full adversary battery (forced submission)
