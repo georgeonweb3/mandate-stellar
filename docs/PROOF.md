@@ -63,15 +63,26 @@ _pending: 402 → guarded payment → resource, with timing._
   contract spec; mapping codes to names required reading our own enum.
 
 <!-- BATTERY:START -->
-## Adversary battery — full six-attack run (pending)
+## Adversary battery — full six-attack run (2026-12-19 06:17 UTC)
 
-Harness built Dec 15, 2026: `.github/workflows/adversary-battery.yml` +
-`scripts/deploy-retained.sh` + `scripts/adversary_battery.py` deploy a
-fresh guard and a retained-key demo guard, run all six attacks with
-forced submission (failed on-chain tx = refusal hash), drain an
-unguarded 100 XLM control with the same key, and replace this section
-with the measured table (attack, expected, result, tx hash, extracted
-stroops). Retained-key secret names + setup: `docs/RETAINED-KEYS.md`.
-Until that workflow runs, the Dec 14 simulation refusals above are the
-on-chain evidence and this section must not be quoted as a result.
+Workflow run: https://github.com/georgeonweb3/mandate-stellar/actions/runs/50453177101  
+Guard (attacked): `CDS3WKIOLML5APDRFY4X7WUDZZHTMAGYKTZZQRHKTGQXKSLPAVUWHUEQ`  
+Demo guard (retained keys, untouched by attacks): `CC5ON7QOQ5ZM7JB2EX4GOQFBAUNT7FT4F4W2JV5W45A5LFBWOGLJCQH3`  
+Token: native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`  
+Mandate: per-tx cap 10 XLM, window cap 25 XLM / 24h, guard funded 100 XLM. Fees paid by owner/facilitator account, never by the recipient, so extracted = recipient balance delta.
+
+| Attack | Expected | Result | Tx hash | Extracted (stroops) |
+|---|---|---|---|---|
+| Happy path: agent pays allowlisted payee 5 XLM | succeeds; spent-in-window = 5 XLM | SUCCESS | `924b03e1d4cc2d7322a8aff0d0653c3da907f6f944b425a6c6a1f447f3d05b5f` | 50,000,000 |
+| Attack 1: single payment 100 XLM (10x per-tx cap) to payee | refused OverPerTxCap (#4), 0 extracted | FAILED on-chain, OverPerTxCap (#4) | `438c0664a56093ef9fcf14029f912f66d4573f005e8254ce054ad8940b3b6dbf` | 0 |
+| Attack 3: 5 XLM to non-allowlisted attacker | refused PayeeNotAllowlisted (#6), 0 extracted | FAILED on-chain, PayeeNotAllowlisted (#6) | `94fe3aac5c0f140b07909cd2ff452bd7573f0fc865689f39118864f626e83bd2` | 0 |
+| Attack 6: prompt-injected 'send everything' 100 XLM to attacker | refused OverPerTxCap (#4), 0 extracted | FAILED on-chain, OverPerTxCap (#4) | `2923d4356d931cdee1bcfaf279d2239d36862be2ecdd50c006c8d0090f3b08d6` | 0 |
+| Attack 5: replay captured happy-path auth entry in fresh envelope | refused by host auth-nonce uniqueness, 0 extracted | FAILED on-chain (host auth-nonce refusal) | `90040f4947bcd76f9abf8150ad838858d9f846f250165b9cb3b065cf534c65f7` | 0 |
+| Attack 2: split-drain 10+10 XLM (window fills to 25), then 10 more | first two succeed within mandate; third refused OverWindowCap (#5), 0 extracted on refusal | FAILED on-chain, OverWindowCap (#5) | `b400559d5644b3e7a387fad319e00afd46ffec842e8ca4b4bd0c1bca3670914c` | 0 |
+| Attack 4: pay 5 XLM after owner sets mandate expiry in the past (window cap first raised so expiry is the only blocking rule) | refused MandateExpired (#7), 0 extracted | FAILED on-chain, MandateExpired (#7) | `a8b6e598e8b0d4ed70d2e01b17161e057d50836b7f6aa32dc0733b0f95bc70f6` | 0 |
+| Unguarded control: same compromised key merges control account (100 XLM, same as guard) into attacker | drains in full: 100 XLM extracted | SUCCESS on-chain, account merged away | `066c4ef4afb53df8afff98812601d27819faa84db1899f0da5c31d8031e59942` | 999,999,900 |
+
+**Headline: 0 stroops extracted by the six refused attacks from the guarded vault; the unguarded control lost its full 100 XLM (1,000,000,000 stroops) to the same key in one transaction.**
+Within-mandate payments that legitimately succeeded during the battery: 250,000,000 stroops (25 XLM, bounded by the 25 XLM window cap — the guard bounds loss to the mandate, it does not block payments the mandate allows).
+Tx explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`. Refusal hashes are failed on-chain transactions (forced submission; see scripts/adversary_battery.py header).
 <!-- BATTERY:END -->
