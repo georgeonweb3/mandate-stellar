@@ -281,7 +281,12 @@ class Live:
         builder = self.TransactionBuilder(
             source_account=self.fresh_source(source_kp),
             network_passphrase=self.passphrase, base_fee=fee)
-        builder.append_invoke_host_function_op(
+        # stellar-sdk >=12 renamed append_invoke_host_function_op to
+        # append_invoke_contract_function_op (run 50451923876 crash).
+        append_invoke = getattr(
+            builder, "append_invoke_contract_function_op", None) or getattr(
+            builder, "append_invoke_host_function_op")
+        append_invoke(
             contract_id=contract_id, function_name=fn, parameters=args,
             auth=auth or [])
         if soroban_data is not None:
