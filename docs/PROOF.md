@@ -29,8 +29,7 @@ Workflow: https://github.com/georgeonweb3/mandate-stellar/actions/runs/493539389
 Tx explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`.
 Note: deploy keys were generated inside the CI run (throwaway testnet keys);
 the contract and its history are permanent on testnet, the keys are not
-retained. A retained-key deployment for the live demo follows before final
-submission.
+retained.
 
 ## Adversary battery (on-chain, agent's real key)
 
@@ -54,7 +53,9 @@ and 6 extracted 0 stroops.
 
 ## x402 round-trip
 
-_pending: 402 → guarded payment → resource, with timing._
+_Not built / not run. The guard's `pay(to, amount)` is the Soroban payment
+call an x402 flow would settle through, but no HTTP 402 facilitator
+round-trip was executed and none is claimed (see README, Real vs simulated).
 
 ## Docs-gap notes (for the organisers)
 
@@ -67,7 +68,7 @@ _pending: 402 → guarded payment → resource, with timing._
 
 Workflow run: https://github.com/georgeonweb3/mandate-stellar/actions/runs/50453177101  
 Guard (attacked): `CDS3WKIOLML5APDRFY4X7WUDZZHTMAGYKTZZQRHKTGQXKSLPAVUWHUEQ`  
-Demo guard (retained keys, untouched by attacks): `CC5ON7QOQ5ZM7JB2EX4GOQFBAUNT7FT4F4W2JV5W45A5LFBWOGLJCQH3`  
+Demo guard (untouched by attacks; ephemeral CI keys — no retained secrets were set for this run, so it is not operable afterwards): `CC5ON7QOQ5ZM7JB2EX4GOQFBAUNT7FT4F4W2JV5W45A5LFBWOGLJCQH3`  
 Token: native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`  
 Mandate: per-tx cap 10 XLM, window cap 25 XLM / 24h, guard funded 100 XLM. Fees paid by owner/facilitator account, never by the recipient, so extracted = recipient balance delta.
 
